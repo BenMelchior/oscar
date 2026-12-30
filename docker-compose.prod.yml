@@ -63,7 +63,7 @@ services:
     # .env.example). Only the API host's pair reaches the shared volume; the key is readable by
     # group 10443, which the backend joins. Re-exported every 6 hours, so renewals arrive on their
     # own; the backend re-reads changed files.
-    image: ldez/traefik-certs-dumper:v2.10.0
+    image: ldez/traefik-certs-dumper:v2.11.4
     container_name: oscar_profile_signing_prod
     profiles: ["profile-signing"]
     restart: unless-stopped
