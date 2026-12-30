@@ -3,7 +3,7 @@
 # platform installed on the development machine). Newer lines (AGP 9, Kotlin 2.4,
 # Compose BOM 2026.x) need compileSdk 37 — bump together when the SDK is updated.
 [versions]
-agp = "8.13.2"
+agp = "9.5.3"
 kotlin = "2.2.21"
 coreKtx = "1.17.0"
 coreSplashscreen = "1.0.1"
