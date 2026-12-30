@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work as documented
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options: [backend, web app, iOS app, Android app, kiosk board, other]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+  - type: markdown
+    attributes:
+      value: "Do not paste real alarm data, personal data or credentials. Remove them from logs first."

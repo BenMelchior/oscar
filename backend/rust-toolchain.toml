@@ -1,0 +1,7 @@
+# One Rust version for local builds, CI (.github/workflows/ci.yml) and the image
+# (backend/Dockerfile). Bump all three together: a new release can add clippy lints,
+# and CI fails on any warning.
+[toolchain]
+channel = "1.99.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

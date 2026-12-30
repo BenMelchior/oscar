@@ -1,0 +1,186 @@
+# Production stack: Postgres, API, static UI. Traefik (external) terminates TLS.
+#
+# Prerequisites:
+#   - External Docker network `traefik_public` (same as your other services)
+#   - `.env` next to this file with secrets and OSCAR_WEB_HOST/OSCAR_API_HOST (see .env.example)
+#
+# Usage:
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Apply DB migrations with ./scripts/apply-migrations.sh (or ./scripts/reset-db.sh for a
+# clean slate); see backend/migrations/.
+
+name: oscar
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oscar_postgres_prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-oscar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-oscar}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - oscar_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  radicale:
+    # CalDAV server for Oscar calendars. Internal network only: no host port, no Traefik route.
+    # Needs docker/radicale/users.prod (gitignored, bcrypt) — see docker/radicale/config.prod.
+    # Same digest as docker-compose.yml; bump both together.
+    image: tomsquest/docker-radicale@sha256:fb534103ca2f999071cb8420cb19e5b73c727b5e395fde208e90255c7d2be22f
+    container_name: oscar_radicale_prod
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ./docker/radicale/config.prod:/config/config:ro
+      # Long syntax so a missing users.prod fails `up` instead of Docker creating a directory there.
+      - type: bind
+        source: ./docker/radicale/users.prod
+        target: /config/users
+        read_only: true
+        bind:
+          create_host_path: false
+      - radicale_data:/data
+    networks:
+      - oscar_internal
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:5232"]
+      interval: 30s
+      retries: 3
+
+  profile-signing:
+    # Optional. Exports the API host's certificate from Traefik's acme.json so the backend signs
+    # the iOS CalDAV profiles ("Verified" instead of "Not Verified"). Enable it in .env with
+    # COMPOSE_PROFILES=profile-signing, TRAEFIK_ACME_JSON and CALDAV_PROFILE_SIGNING_* (see
+    # .env.example). Only the API host's pair reaches the shared volume; the key is readable by
+    # group 10443, which the backend joins. Re-exported every 6 hours, so renewals arrive on their
+    # own; the backend re-reads changed files.
+    image: ldez/traefik-certs-dumper:v2.10.0
+    container_name: oscar_profile_signing_prod
+    profiles: ["profile-signing"]
+    restart: unless-stopped
+    network_mode: none
+    environment:
+      DOMAIN: ${PROFILE_SIGNING_DOMAIN:-${OSCAR_API_HOST:-}}
+      TRAEFIK_VERSION: ${TRAEFIK_VERSION:-v3}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        [ -n "$$DOMAIN" ] || { echo "set OSCAR_API_HOST or PROFILE_SIGNING_DOMAIN" >&2; exit 1; }
+        while true; do
+          rm -rf /tmp/dump
+          traefik-certs-dumper file --version "$$TRAEFIK_VERSION" --source /acme.json \
+            --dest /tmp/dump --domain-subdir --crt-ext .pem --key-ext .pem
+          src="/tmp/dump/$$DOMAIN"
+          [ -f "$$src/certificate.pem" ] || { echo "no certificate for $$DOMAIN in acme.json" >&2; exit 1; }
+          install -m 0644 "$$src/certificate.pem" /out/.certificate.pem
+          install -m 0640 -g 10443 "$$src/privatekey.pem" /out/.privatekey.pem
+          mv /out/.certificate.pem /out/certificate.pem
+          mv /out/.privatekey.pem /out/privatekey.pem
+          rm -rf /tmp/dump
+          echo "exported certificate for $$DOMAIN"
+          sleep 21600
+        done
+    volumes:
+      # Long syntax so a wrong path fails `up` instead of Docker creating a directory there.
+      - type: bind
+        source: ${TRAEFIK_ACME_JSON:-./acme.json}
+        target: /acme.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - profile_signing:/out
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: oscar_backend_prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      radicale:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-oscar}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-oscar}
+      ENVIRONMENT: production
+      FRONTEND_URL: ${FRONTEND_URL:-https://${OSCAR_WEB_HOST:-oscar.example.com}}
+      ROSTER_EXPORT_TMP_PATH: /data/roster
+      # Bundled Radicale over the internal network (plain HTTP, never leaves the host).
+      # CALDAV_ENABLED / CALDAV_USERNAME / CALDAV_PASSWORD come from .env.
+      CALDAV_URL: http://radicale:5232
+      CALDAV_ALLOW_INSECURE: "true"
+    # Group 10443 may read the profile-signing key exported by `profile-signing` below.
+    group_add:
+      - "10443"
+    volumes:
+      - roster_data:/data/roster
+      - profile_signing:/certs:ro
+      # APNs key for iOS push (set APNS_KEY_PATH=/run/secrets/apns.p8). The host path comes from
+      # APNS_KEY_FILE in .env; unset mounts an empty /dev/null, so there is nothing to push with.
+      # Long syntax so a wrong path fails `up` instead of Docker creating a directory there.
+      - type: bind
+        source: ${APNS_KEY_FILE:-/dev/null}
+        target: /run/secrets/apns.p8
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - oscar_internal
+      - traefik_public
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik_public
+      - traefik.http.routers.oscar_api.rule=Host(`${OSCAR_API_HOST:-api.oscar.example.com}`)
+      - traefik.http.routers.oscar_api.entrypoints=https
+      - traefik.http.routers.oscar_api.tls.certresolver=main
+      - traefik.http.routers.oscar_api.priority=100
+      - traefik.http.routers.oscar_api.service=oscar_api
+      - traefik.http.services.oscar_api.loadbalancer.server.port=8080
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Baked into the static bundle — must match OSCAR_API_HOST when UI/API are split.
+        VITE_API_ORIGIN: ${VITE_API_ORIGIN:-https://${OSCAR_API_HOST:-api.oscar.example.com}}
+    container_name: oscar_frontend_prod
+    restart: unless-stopped
+    networks:
+      - traefik_public
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik_public
+      - traefik.http.routers.oscar_web.rule=Host(`${OSCAR_WEB_HOST:-oscar.example.com}`)
+      - traefik.http.routers.oscar_web.entrypoints=https
+      - traefik.http.routers.oscar_web.tls.certresolver=main
+      - traefik.http.routers.oscar_web.priority=10
+      - traefik.http.routers.oscar_web.service=oscar_web
+      - traefik.http.services.oscar_web.loadbalancer.server.port=8080
+
+networks:
+  oscar_internal:
+    driver: bridge
+  traefik_public:
+    external: true
+
+volumes:
+  postgres_data:
+  roster_data:
+  radicale_data:
+  profile_signing:

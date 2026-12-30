@@ -1,0 +1,8 @@
+Hallo {{ to_name }},
+
+{{ preceptor_name }} hat deine Bewertungsanfrage fuer das Praktikum "{{ internship_name }}" genehmigt.
+
+Bewertung ansehen:
+{{ request_link }}
+
+- Das Oscar Team

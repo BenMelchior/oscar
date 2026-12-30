@@ -1,0 +1,8 @@
+Hallo {{ to_name }},
+
+{{ trainee_name }} hat eine neue Bewertungsanfrage fuer das Praktikum "{{ internship_name }}" gestellt.
+
+Anfrage oeffnen:
+{{ request_link }}
+
+- Das Oscar Team

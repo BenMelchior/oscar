@@ -1,0 +1,91 @@
+# Weekly dependency updates, one grouped pull request per ecosystem.
+# CI runs on each like on any other change. At most 3 pull requests per entry stay open at once;
+# Docker has one entry per directory so that limit is per Dockerfile.
+#
+# Deliberately held back:
+# - the Rust image in backend/Dockerfile: its version moves together with
+#   backend/rust-toolchain.toml and the CI workflow (see docs/DEVELOPMENT.md), so bump all three by hand;
+# - major versions of Node (LTS 22 in the Dockerfiles) and PostgreSQL (16, a major upgrade needs
+#   a data migration).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+
+  - package-ecosystem: cargo
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    groups:
+      gradle:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: rust
+    groups:
+      docker-backend:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+    groups:
+      docker-frontend:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+    groups:
+      compose:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+    labels: [dependencies]

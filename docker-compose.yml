@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oscar_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: oscar
+      POSTGRES_PASSWORD: oscar
+      POSTGRES_DB: oscar
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - oscar_network
+
+  mailhog:
+    image: jcalonso/mailhog:latest
+    container_name: oscar_mailhog
+    restart: unless-stopped
+    ports:
+      # Bound to loopback: the mailbox holds every login code and magic link.
+      - "127.0.0.1:2525:1025" # SMTP (host 2525 -> container 1025, avoids macOS FinderSyn on 1025-1027)
+      - "127.0.0.1:8025:8025" # Web UI
+    networks:
+      - oscar_network
+
+  radicale:
+    # CalDAV server for Oscar calendars. Only the backend talks to it (service account);
+    # see docker/radicale/config and the CALDAV_* variables in .env.example.
+    # Pinned by digest (was :latest on 2026-10-03); bump deliberately.
+    image: tomsquest/docker-radicale@sha256:fb534103ca2f999071cb8420cb19e5b73c727b5e395fde208e90255c7d2be22f
+    container_name: oscar_radicale
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:5232:5232"
+    volumes:
+      - ./docker/radicale:/config:ro
+      - radicale_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:5232"]
+      interval: 30s
+      retries: 3
+    networks:
+      - oscar_network
+
+networks:
+  oscar_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  radicale_data:

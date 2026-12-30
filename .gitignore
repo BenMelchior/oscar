@@ -1,0 +1,47 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE and OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+node_modules
+/target/
+
+# Database backups from scripts/reset-db.sh
+backup_before_reset_*.sql
+
+# iOS: the Xcode project is generated from ios/project.yml by xcodegen.
+ios/Oscar/Resources/Info.plist
+ios/*.xcodeproj/
+ios/*.xcworkspace/
+ios/build/
+*.p8
+ios/keys/
+ios/DerivedData/
+ios/**/xcuserdata/
+ios/Pods/
+# Signing team for device builds, never committed.
+ios/Local.xcconfig
+*.xcuserstate
+
+# Android
+android/.gradle/
+android/build/
+android/**/build/
+android/local.properties
+# Firebase config is per project and arrives via secret in CI.
+android/app/google-services.json
+android/.idea/
+*.jks
+*.keystore
+android/keystore.properties
+
+# Production Radicale credentials (bcrypt htpasswd), see docker/radicale/config.prod
+docker/radicale/users.prod

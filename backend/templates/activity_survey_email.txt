@@ -1,0 +1,21 @@
+Hallo {{ to_name }},
+
+bitte melde dich für die Aktivität "{{ label }}" der Gruppe "{{ group_name }}" an oder ab.
+
+Beginn: {{ start_label }}
+Ende:   {{ end_label }}
+{% if has_description %}
+{{ description }}
+{% endif %}
+Anmelden:
+{{ present_link }}
+
+Abmelden:
+{{ excused_link }}
+
+Antwort möglich bis {{ closes_label }}. Du kannst deine Antwort bis dahin jederzeit über die Links ändern.
+
+Aktivität in Oscar öffnen:
+{{ activity_link }}
+
+- Das Oscar Team

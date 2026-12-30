@@ -1,0 +1,5 @@
+# htpasswd (plain) for the dev Radicale container — matches CALDAV_* in .env.example.
+# Development only (the port is bound to 127.0.0.1). Production: bcrypt hashes from a mounted
+# secret, no host port mapping, and a different password — the backend refuses this one when
+# ENVIRONMENT=production.
+oscar:oscar-dev-password

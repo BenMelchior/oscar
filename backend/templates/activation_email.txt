@@ -1,0 +1,9 @@
+Hallo {{ to_name }},
+
+dein Oscar-Konto wurde soeben aktiviert.
+
+Du kannst dich jetzt anmelden:
+{{ login_link }}
+
+Viele Gruesse
+Oscar

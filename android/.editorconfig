@@ -1,0 +1,7 @@
+# ktlint reads this. Keep it aligned with the Kotlin rules in docs/DEVELOPMENT.md.
+[*.{kt,kts}]
+ktlint_standard_function-naming = disabled
+ktlint_standard_backing-property-naming = disabled
+max_line_length = 120
+indent_size = 4
+insert_final_newline = true

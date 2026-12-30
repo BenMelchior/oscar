@@ -1,0 +1,26 @@
+# gitleaks configuration: the default rules, minus the known test fixtures below.
+# Each entry names one file and one pattern; add a new one only for a value that is not a secret.
+[extend]
+useDefault = true
+
+# Throwaway key pairs generated for the push unit tests (see the comments above the constants).
+[[allowlists]]
+description = "Test-only PEM constants in the push services"
+condition = "AND"
+paths = ['''^backend/src/services/push_notifications/(apns|fcm)\.rs$''']
+regexes = ['''const TEST_[A-Z0-9_]*PEM: &str''']
+regexTarget = "line"
+
+# A made-up CalDAV app password in a JSON decoding test.
+[[allowlists]]
+description = "Fixture password in the Android model decoding test"
+condition = "AND"
+paths = ['''^android/app/src/test/java/lu/osc/oscar/data/model/ModelsDecodingTest\.kt$''']
+regexes = ['''efgh-ijkl-mnop-qrst-uvwx-yz23''']
+
+# The example environment file leaves JWT_SECRET empty; the rule matches the next line.
+[[allowlists]]
+description = "Empty JWT_SECRET placeholder in the example environment file"
+condition = "AND"
+paths = ['''^\.env\.example$''']
+regexes = ['''JWT_EXPIRY_HOURS''']

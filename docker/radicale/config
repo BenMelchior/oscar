@@ -1,0 +1,26 @@
+# Radicale configuration for local development (docker-compose.yml).
+# The Oscar backend is the only client: it authenticates with one service account
+# (CALDAV_USERNAME / CALDAV_PASSWORD) and stores every calendar below
+# /<CALDAV_USERNAME>/<calendar-id>/. Users never talk to this server directly;
+# group read/write access is enforced by the backend against Postgres.
+
+[server]
+hosts = 0.0.0.0:5232
+
+[auth]
+type = htpasswd
+htpasswd_filename = /config/users
+# Plain-text htpasswd is for local development only. Production: bcrypt.
+htpasswd_encryption = plain
+# Backend retries on failure; don't make it wait on auth-delay.
+delay = 0
+
+[rights]
+# A user may only access collections below /<username>/.
+type = owner_only
+
+[storage]
+filesystem_folder = /data/collections
+
+[logging]
+level = info

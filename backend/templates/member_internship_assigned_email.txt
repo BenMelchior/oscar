@@ -1,0 +1,13 @@
+Hallo {{ to_name }},
+
+dir wurde das Praktikum "{{ internship_name }}" zugewiesen.
+
+Dein Haupt-Praxisbegleiter: {{ preceptor_name }}
+E-Mail: {{ preceptor_email }}
+
+Bitte nimm Kontakt mit deinem Praxisbegleiter auf und vereinbare einen Termin fuer die Einfuehrung und Erklaerungen zu deinem Praktikum. So startest du bestmoeglich vorbereitet in die Praxisphase.
+
+Praktikum in Oscar oeffnen:
+{{ internship_link }}
+
+- Das Oscar Team

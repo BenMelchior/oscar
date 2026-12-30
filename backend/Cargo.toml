@@ -1,0 +1,62 @@
+[package]
+name = "oscar-backend"
+version = "0.2.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[dependencies]
+# Web framework
+axum = { version = "0.8", features = ["macros", "multipart"] }
+axum-extra = { version = "0.10", features = ["cookie"] }
+time = "=0.3.47" # pinned: 0.3.48+ conflicts with cookie 0.18.1 (RUSTSEC fix needs >=0.3.47)
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace", "set-header"] }
+
+# Database
+sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "uuid", "chrono", "json"] }
+
+# Auth
+jsonwebtoken = "9"
+argon2 = "0.5"
+
+# Mail
+imap = "2"
+native-tls = "0.2"
+lettre = { version = "0.11.22", features = ["tokio1-native-tls"] }
+mail-parser = "0.11"
+tera = "1"
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Rate limiting
+governor = "0.10"
+tower_governor = { version = "0.8", features = ["axum"] }
+
+# Utils
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+rand = "0.8"
+dotenvy = "0.15"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+thiserror = "2"
+tokio-stream = { version = "0.1", features = ["sync"] }
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "http2"] }
+icalendar = { version = "0.17", features = ["parser", "recurrence"] }
+
+# CalDAV proxy (`handlers/dav.rs`, `services/dav_xml.rs`)
+quick-xml = "0.42"
+percent-encoding = "2"
+# Signed .mobileconfig profiles (`services/profile_signing.rs`); already linked via native-tls.
+openssl = "0.10"
+
+# CLI
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background only; Compose draws everything else. values-night/
+         switches the parent so the first frame before Compose is not white in dark mode. -->
+    <style name="Theme.Oscar" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F4F6FB</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- Branded launch: Oscar blue with the hydrant glyph, then hands over to Theme.Oscar. -->
+    <style name="Theme.Oscar.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0B6CF0</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.Oscar</item>
+    </style>
+</resources>

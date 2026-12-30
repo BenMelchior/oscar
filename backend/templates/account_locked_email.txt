@@ -1,0 +1,12 @@
+Hallo {{ to_name }},
+
+dein Oscar Konto wurde gesperrt.
+
+Grund:
+{{ reason }}
+
+Wenn du Fragen hast, melde dich bitte bei einem Administrator.
+{{ support_link }}
+
+Viele Gruesse
+Oscar

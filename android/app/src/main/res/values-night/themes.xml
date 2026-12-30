@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Oscar" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0A1020</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- The splash stays brand blue in dark mode too. -->
+    <style name="Theme.Oscar.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0B6CF0</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.Oscar</item>
+    </style>
+</resources>

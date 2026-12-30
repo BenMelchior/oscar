@@ -1,0 +1,157 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Oscar brand: cool neutrals around the icon's azure gradient (#0047DD → #0B6CF0 → #55CAFE). */
+    --background: 225 47% 97%;
+    --foreground: 222 50% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 50% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 50% 9%;
+    --primary: 215 91% 49%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 218 42% 95%;
+    --secondary-foreground: 222 50% 9%;
+    --muted: 218 42% 95%;
+    --muted-foreground: 219 19% 40%;
+    --accent: 217 92% 95%;
+    --accent-foreground: 216 90% 30%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+    --success: 142 71% 35%;
+    --success-foreground: 138 76% 97%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 24 10% 10%;
+    --info: 215 91% 49%;
+    --info-foreground: 0 0% 100%;
+    --border: 218 32% 90%;
+    --input: 218 32% 88%;
+    --ring: 215 91% 49%;
+    --chart-1: 215 91% 49%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 197 37% 24%;
+    --chart-4: 43 74% 66%;
+    --chart-5: 27 87% 67%;
+    --radius: 0.875rem;
+    --brand-deep: 221 100% 43%;
+    --brand-blue: 215 91% 49%;
+    --brand-sky: 198 99% 66%;
+    --brand-gradient: linear-gradient(135deg, hsl(var(--brand-deep)) 0%, hsl(var(--brand-blue)) 50%, hsl(var(--brand-sky)) 100%);
+  }
+
+  /* Kiosk boards: high-contrast light theme for wall displays. */
+  :root:not(.dark) .kiosk-display {
+    --foreground: 222 47% 8%;
+    --muted-foreground: 220 18% 18%;
+    --muted: 220 12% 88%;
+    --secondary: 220 12% 92%;
+    --border: 220 13% 72%;
+    --card: 0 0% 100%;
+    --kiosk-row-current: 214 55% 91%;
+  }
+
+  .kiosk-display .kiosk-position-label {
+    font-size: clamp(0.8rem, 1.2vw, 0.95rem);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+  }
+
+  .kiosk-display .kiosk-person-name {
+    font-size: clamp(0.95rem, 1.55vw, 1.15rem);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .kiosk-display .kiosk-time {
+    font-size: clamp(0.9rem, 1.45vw, 1.05rem);
+    font-weight: 600;
+  }
+
+  :root:not(.dark) .kiosk-display .kiosk-roster tbody,
+  :root:not(.dark) .kiosk-display .kiosk-roster tbody .kiosk-position-label,
+  :root:not(.dark) .kiosk-display .kiosk-roster tbody .kiosk-person-name,
+  :root:not(.dark) .kiosk-display .kiosk-roster tbody .kiosk-time {
+    color: #000;
+  }
+
+  :root:not(.dark) .kiosk-display .kiosk-roster tbody svg {
+    color: #000;
+  }
+
+  :root:not(.dark) .kiosk-display .kiosk-roster-row-current {
+    background-color: hsl(var(--kiosk-row-current));
+    box-shadow: inset 5px 0 0 hsl(var(--primary));
+  }
+
+  .dark .kiosk-display .kiosk-roster-row-current {
+    background-color: hsl(217 35% 22%);
+    box-shadow: inset 5px 0 0 hsl(var(--primary));
+  }
+
+  /* Past/future shifts: uniform row, slightly smaller type (current row stays prominent). */
+  .kiosk-display .kiosk-roster-row-other .kiosk-position-label {
+    font-size: clamp(0.7rem, 1vw, 0.82rem);
+    font-weight: 500;
+  }
+
+  .kiosk-display .kiosk-roster-row-other .kiosk-person-name {
+    font-size: clamp(0.8rem, 1.25vw, 0.95rem);
+    font-weight: 500;
+  }
+
+  .kiosk-display .kiosk-roster-row-other .kiosk-time {
+    font-size: clamp(0.8rem, 1.2vw, 0.92rem);
+    font-weight: 500;
+  }
+
+  .dark {
+    --background: 224 52% 8%;
+    --foreground: 220 60% 96%;
+    --card: 221 46% 12%;
+    --card-foreground: 220 60% 96%;
+    --popover: 221 46% 12%;
+    --popover-foreground: 220 60% 96%;
+    --primary: 216 98% 52%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 42% 18%;
+    --secondary-foreground: 220 60% 96%;
+    --muted: 222 42% 18%;
+    --muted-foreground: 219 24% 68%;
+    --accent: 218 55% 19%;
+    --accent-foreground: 213 100% 85%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --success: 142 69% 45%;
+    --success-foreground: 210 40% 98%;
+    --warning: 43 96% 56%;
+    --warning-foreground: 222 47% 11%;
+    --info: 213 94% 68%;
+    --info-foreground: 222 47% 11%;
+    --border: 223 40% 22%;
+    --input: 223 40% 24%;
+    --ring: 216 98% 52%;
+    --chart-1: 213 94% 68%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
+    --brand-deep: 221 100% 43%;
+    --brand-blue: 215 91% 49%;
+    --brand-sky: 198 99% 66%;
+  }
+
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}

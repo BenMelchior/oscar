@@ -1,0 +1,27 @@
+# Radicale configuration for production (docker-compose.prod.yml).
+# Same layout as the dev config: the Oscar backend is the only client, authenticates with one
+# service account (CALDAV_USERNAME / CALDAV_PASSWORD) and stores every calendar below
+# /<CALDAV_USERNAME>/<calendar-id>/. The container has no host port and no Traefik route; it is
+# reachable only from the backend over the internal Docker network.
+
+[server]
+hosts = 0.0.0.0:5232
+
+[auth]
+type = htpasswd
+# docker/radicale/users.prod (gitignored), mounted read-only. Create it with a bcrypt hash:
+#   docker run --rm httpd:2.4-alpine htpasswd -nbB oscar '<CALDAV_PASSWORD>' > docker/radicale/users.prod
+htpasswd_filename = /config/users
+htpasswd_encryption = bcrypt
+# Backend retries on failure; don't make it wait on auth-delay.
+delay = 0
+
+[rights]
+# A user may only access collections below /<username>/.
+type = owner_only
+
+[storage]
+filesystem_folder = /data/collections
+
+[logging]
+level = info

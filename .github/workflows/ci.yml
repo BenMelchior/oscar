@@ -1,0 +1,173 @@
+# Continuous integration: full checks per workspace, run only when that workspace changed.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# paths-filter lists a PR's changed files via the API on pull_request events,
+# which the repo's restricted default token can't do without pull-requests: read.
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      api: ${{ steps.filter.outputs.api }}
+      ios: ${{ steps.filter.outputs.ios }}
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'frontend/**'
+            api:
+              - 'backend/**'
+              - 'scripts/**'
+            ios:
+              - 'ios/**'
+            android:
+              - 'android/**'
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      # `npm run lint:all` is not run yet: the eslint backlog is being cleared.
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: oscar_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/oscar_test
+    steps:
+      - uses: actions/checkout@v7
+      # Same version as backend/rust-toolchain.toml and backend/Dockerfile.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      # Migrations are plain numbered SQL applied by a shell script, not
+      # `sqlx migrate`. With DATABASE_URL set the script talks to Postgres
+      # directly instead of going through docker compose.
+      - name: apply migrations
+        run: ./scripts/apply-migrations.sh
+      # NOTE: no `cargo sqlx prepare --check` step. This crate uses the sqlx
+      # runtime API exclusively (zero query!/query_as! macros), so there is no
+      # offline cache to go stale and nothing for that check to verify.
+      - name: clippy
+        working-directory: backend
+        run: cargo clippy --all-targets -- -D warnings
+      - name: test
+        working-directory: backend
+        run: cargo test
+      - name: fmt
+        working-directory: backend
+        run: cargo fmt --check
+
+  # ---------------------------------------------------------------------------
+  # Native migration targets. macOS runners bill at a large multiple of Linux —
+  # the paths filter above is what keeps the iOS job off every PR.
+  #
+  # The Xcode project is generated from ios/project.yml (xcodegen), never committed.
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: install xcodegen and swiftlint
+        run: brew install xcodegen swiftlint
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      - run: swiftlint lint --quiet --strict
+      - run: xcodegen generate
+      - run: >-
+          xcodebuild -project Oscar.xcodeproj -scheme Oscar
+          -destination 'platform=iOS Simulator,name=iPhone 16'
+          -derivedDataPath DerivedData
+          build test
+
+  # android/ builds since 2026-10-06 (Temurin 17, compileSdk 36, Gradle 8.14.3
+  # wrapper committed). Firebase's google-services.json is per project and
+  # gitignored; CI writes it from a secret when one is configured, otherwise the
+  # build runs without Firebase (the app skips FCM registration at runtime).
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    env:
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - name: write google-services.json from secret
+        if: env.GOOGLE_SERVICES_JSON != ''
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+      - name: ktlint
+        run: |
+          curl -sSLO https://github.com/pinterest/ktlint/releases/download/1.8.0/ktlint
+          # Checksum of the 1.8.0 release as downloaded when this pin was added; bump together with the version.
+          echo "a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75  ktlint" | sha256sum -c -
+          chmod a+x ktlint
+          ./ktlint "app/src/**/*.kt"
+      - run: ./gradlew assembleDebug testDebugUnitTest lintDebug

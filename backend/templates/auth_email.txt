@@ -1,0 +1,15 @@
+Hello {{ to_name }},
+
+You requested to log in to Oscar. Use one of the following options:
+
+Option 1: Click this magic link:
+{{ magic_link }}
+
+Option 2: Enter this 6-digit code:
+{{ code }}
+
+This link and code will expire in 15 minutes.
+
+If you didn't request this login, you can safely ignore this email.
+
+- The Oscar Team

@@ -1,0 +1,10 @@
+Hello {{ to_name }},
+
+Your Oscar account has been created!
+
+Your handle is: {{ handle }}
+
+You can log in at:
+{{ login_link }}
+
+- The Oscar Team

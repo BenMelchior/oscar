@@ -1,0 +1,36 @@
+# Build artifacts
+/target/
+debug/
+*.pdb
+
+# Cargo lock for libraries (keep for binaries)
+# Cargo.lock
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# SQLx offline mode cache (optional - can be committed for CI)
+# .sqlx/
+
+# Temporary files for processing (contents ignored, folder structure kept)
+/tmp/*
+!/tmp/.gitkeep
+!/tmp/pending/
+!/tmp/archive/
+/tmp/pending/*
+!/tmp/pending/.gitkeep
+/tmp/archive/*
+!/tmp/archive/.gitkeep

@@ -1,0 +1,12 @@
+Hallo {{ to_name }},
+
+{{ preceptor_name }} hat deine Bewertungsanfrage fuer das Praktikum "{{ internship_name }}" abgelehnt.
+{% if has_rejection_reason %}
+
+Begruendung: {{ rejection_reason }}
+{% endif %}
+
+Anfrage ansehen:
+{{ request_link }}
+
+- Das Oscar Team

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Praktikum zugewiesen</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f4f4f5; color: #18181b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f4f4f5; padding: 40px 20px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 520px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); overflow: hidden;">
+          <tr>
+            <td style="padding: 32px 32px 16px;">
+              <h1 style="margin: 0 0 8px; font-size: 20px; font-weight: 600; color: #18181b;">Praktikum zugewiesen</h1>
+              <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #71717a;">Hallo {{ to_name }}, dir wurde das Praktikum &bdquo;{{ internship_name }}&ldquo; zugewiesen.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 0 32px 16px;">
+              <p style="margin: 0 0 8px; font-size: 14px; line-height: 1.6; color: #18181b;"><strong>Dein Haupt-Praxisbegleiter:</strong> {{ preceptor_name }}</p>
+              <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #18181b;"><strong>E-Mail:</strong> {% if has_preceptor_email %}<a href="mailto:{{ preceptor_email }}" style="color: #18181b;">{{ preceptor_email }}</a>{% else %}{{ preceptor_email }}{% endif %}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 0 32px 24px;">
+              <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #52525b;">Bitte nimm Kontakt mit deinem Praxisbegleiter auf und vereinbare einen Termin fuer die Einfuehrung und Erklaerungen zu deinem Praktikum. So startest du bestmoeglich vorbereitet in die Praxisphase.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 0 32px 32px;">
+              <a href="{{ internship_link }}" style="display: inline-block; padding: 12px 24px; background-color: #18181b; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 500; border-radius: 6px;">Praktikum in Oscar oeffnen</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 16px 32px; font-size: 12px; color: #a1a1aa;">
+              &mdash; Das Oscar Team
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
