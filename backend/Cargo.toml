@@ -8,7 +8,7 @@ license = "AGPL-3.0-only"
 # Web framework
 axum = { version = "0.8", features = ["macros", "multipart"] }
 axum-extra = { version = "0.10", features = ["cookie"] }
-time = "=0.3.47" # pinned: 0.3.48+ conflicts with cookie 0.18.1 (RUSTSEC fix needs >=0.3.47)
+time = "=0.3.47" # pinned: 0.3.48+ conflicts with cookie 0.18.1 (RUSTSEC fix needs >=0.3.55)
 tokio = { version = "1", features = ["full"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "trace", "set-header"] }
