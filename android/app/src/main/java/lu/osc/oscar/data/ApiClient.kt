@@ -9,6 +9,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
@@ -73,6 +75,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 
 class ApiException(
     val status: Int,
@@ -117,6 +120,14 @@ class ApiClient(
      * revoked all sessions.
      */
     val forcedSignOut: SharedFlow<String> = _forcedSignOut.asSharedFlow()
+
+    private val _unreachable = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /**
+     * Emits [accountId] when a request did not reach the server at all (no route, no such host,
+     * TLS). The session then asks the web app whether the API moved (`ServerResolver`).
+     */
+    val unreachable: SharedFlow<String> = _unreachable.asSharedFlow()
 
     // ---- public -----------------------------------------------------------
 
@@ -689,8 +700,13 @@ class ApiClient(
 
     private suspend fun execute(request: Request): RawResponse =
         withContext(io) {
-            http.newCall(request).execute().use { response ->
-                RawResponse(response.code, response.body?.bytes() ?: ByteArray(0))
+            try {
+                http.newCall(request).execute().use { response ->
+                    RawResponse(response.code, response.body?.bytes() ?: ByteArray(0))
+                }
+            } catch (e: IOException) {
+                _unreachable.tryEmit(accountId)
+                throw e
             }
         }
 
@@ -802,6 +818,54 @@ class ApiClient(
                 throw ApiException(502, NOT_AN_OSCAR_SERVER)
             }
 
+        /**
+         * The web app's `/.well-known/oscar.json` (see `ServerResolver`). Redirects are not
+         * followed and the body is small JSON or it does not count: a 404, the single-page app
+         * answering with its HTML and every network error all read as [ServerDiscovery.Absent].
+         */
+        suspend fun discovery(
+            webUrl: String,
+            http: OkHttpClient,
+            io: CoroutineDispatcher,
+        ): ServerDiscovery =
+            withContext(io) {
+                val client =
+                    http
+                        .newBuilder()
+                        .followRedirects(false)
+                        .followSslRedirects(false)
+                        .callTimeout(DISCOVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        .build()
+                try {
+                    val request =
+                        Request
+                            .Builder()
+                            .url("$webUrl/.well-known/oscar.json")
+                            .get()
+                            .build()
+                    client.newCall(request).execute().use { response ->
+                        val body = response.body
+                        if (response.code != 200 || body == null) return@withContext ServerDiscovery.Absent
+                        if (!body.source().request(DISCOVERY_MAX_BYTES + 1)) {
+                            val text = body.source().readUtf8()
+                            val file = json.decodeFromString(DiscoveryFile.serializer(), text)
+                            ServerDiscovery.Found(file.apiUrl)
+                        } else {
+                            ServerDiscovery.Absent
+                        }
+                    }
+                } catch (e: IOException) {
+                    ServerDiscovery.Absent
+                } catch (e: SerializationException) {
+                    ServerDiscovery.Absent
+                } catch (e: IllegalArgumentException) {
+                    ServerDiscovery.Absent
+                }
+            }
+
+        private const val DISCOVERY_TIMEOUT_SECONDS = 10L
+        private const val DISCOVERY_MAX_BYTES = 4096L
+
         private suspend fun <T> fetchPublic(
             url: String,
             deserializer: DeserializationStrategy<T>,
@@ -840,4 +904,10 @@ class ApiClient(
 data class TileAccess(
     val baseUrl: String,
     val token: String,
+)
+
+/** `/.well-known/oscar.json` of the web app. */
+@Serializable
+private data class DiscoveryFile(
+    @SerialName("apiUrl") val apiUrl: String? = null,
 )

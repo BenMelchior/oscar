@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Passwordless login in three steps: the server ("Server prüfen" asks `/api/public/instance`
-/// who it is), the email, then the 6-digit
+/// Passwordless login in three steps: the instance (its web address, which "Adresse prüfen"
+/// resolves to the API — see `ServerResolver`), the email, then the 6-digit
 /// code. Both are minted together and consuming one invalidates the other. Renewing an
 /// account's session skips the server step. Also presented as a sheet from the account list
 /// while another account is signed in.
 struct LoginView: View {
     @Environment(SessionModel.self) private var session
-    @State private var server = AppConfig.defaultServerURL.absoluteString
+    @State private var server = AppConfig.defaultServerInput
     @State private var email = ""
     @State private var code = ""
 
@@ -48,6 +48,15 @@ struct LoginView: View {
             if let account {
                 email = account.email
             }
+        }
+        // `oscar://add-server`: the address arrives filled in and is checked right away; the
+        // email and the code are still the user's to enter.
+        .onChange(of: session.login.requestedServer, initial: true) { _, requested in
+            guard let requested else { return }
+            server = requested
+            session.login.requestedServer = nil
+            let login = session.login
+            Task { await login.checkServer(requested) }
         }
     }
 }
@@ -109,7 +118,7 @@ private struct LoginCard: View {
     /// Where the email goes: the checked server, or the account being renewed.
     private var serverLabel: String? {
         if let pending = login.pendingServer {
-            return "\(pending.info.name) · \(pending.url.host ?? pending.url.absoluteString)"
+            return "\(pending.info.name) · \(pending.hostLabel)"
         }
         if let reauth = login.reauthAccount {
             return "\(reauth.instanceName) · \(reauth.hostLabel)"
@@ -127,7 +136,7 @@ private struct LoginCard: View {
 
     private var submitTitle: String {
         switch step {
-        case .server: "Server prüfen"
+        case .server: "Adresse prüfen"
         case .email: "Mit E-Mail fortfahren"
         case .code: "Anmelden"
         }
@@ -209,37 +218,6 @@ private struct LoginCard: View {
                 await login.verify(code: code)
             }
         }
-    }
-}
-
-private struct ServerStep: View {
-    @Binding var server: String
-    let submit: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Server").font(.title2.weight(.bold))
-            Text("Gib die Adresse des Oscar-Servers deiner Feuerwehr ein.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        HStack(spacing: 10) {
-            Image(systemName: "server.rack")
-                .foregroundStyle(.secondary)
-            // `verbatim`: through LocalizedStringKey the URL is auto-linked and drawn in the accent colour.
-            TextField(text: $server, prompt: Text(verbatim: "https://oscar.feuerwehr.example")) {
-                Text("Server")
-            }
-            .textContentType(.URL)
-            .keyboardType(.URL)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .submitLabel(.continue)
-            .onSubmit(submit)
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 50)
-        .background(Color.brandSurfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

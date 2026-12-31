@@ -71,6 +71,16 @@
                     android:pathPattern="/.*" />
             </intent-filter>
 
+            <!-- oscar://add-server?url={web address}: the QR code / link in the web app -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="oscar"
+                    android:host="add-server" />
+            </intent-filter>
+
             <!-- oscar://alarm-response/{alarmId} -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

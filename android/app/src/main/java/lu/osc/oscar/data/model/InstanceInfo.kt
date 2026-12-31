@@ -12,6 +12,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class InstanceInfo(
     @SerialName("id") val id: String,
+    /**
+     * The web app's origin (`FRONTEND_URL`); absent on backends that predate it. Proves that an
+     * API found through a web address belongs to that address (`ServerResolver`).
+     */
+    @SerialName("webUrl") val webUrl: String? = null,
     @SerialName("name") val name: String,
     @SerialName("privacyUrl") val privacyUrl: String = "",
     @SerialName("imprintUrl") val imprintUrl: String = "",

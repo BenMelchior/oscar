@@ -19,8 +19,6 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     ENABLE_USER_SCRIPT_SANDBOXING: YES
-    # Server prefilled in release builds (host only). Override: xcodebuild OSCAR_API_HOST=<host>.
-    OSCAR_API_HOST: api.oscar.example.com
 
 targets:
   Oscar:
@@ -41,7 +39,6 @@ targets:
       path: Oscar/Resources/Info.plist
       properties:
         CFBundleDisplayName: Oscar
-        OscarAPIHost: $(OSCAR_API_HOST)
         # Driven by MARKETING_VERSION / CURRENT_PROJECT_VERSION below so
         # a release build can stamp a fresh build number per upload.
         CFBundleShortVersionString: $(MARKETING_VERSION)

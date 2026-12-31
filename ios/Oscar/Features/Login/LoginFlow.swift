@@ -9,11 +9,21 @@ import Observation
 final class LoginFlow {
     /// The server a login is for once "Server prüfen" succeeded.
     struct PendingServer: Equatable, Sendable {
+        /// The API.
         let url: URL
+        let webURL: URL?
         let info: InstanceInfo
+
+        /// What the login shows as the server: the web address when there is one.
+        var hostLabel: String {
+            let shown = webURL ?? url
+            return shown.host ?? shown.absoluteString
+        }
     }
 
-    static let invalidServerURLMessage = "Ungültige Server-Adresse. Erwartet wird https://server.example"
+    static let invalidServerURLMessage = "Ungültige Adresse. Erwartet wird z. B. oscar.feuerwehr.example"
+    static let notConfirmedMessage = "Die Instanz bestätigt diese Adresse nicht. "
+        + "Prüfe die Schreibweise oder frage die Administration deiner Instanz."
     static let notAnOscarServerMessage = "Kein Oscar-Server (oder zu alt)"
 
     private(set) var pendingServer: PendingServer?
@@ -23,6 +33,9 @@ final class LoginFlow {
     private(set) var reauthAccount: ServerAccount?
     private(set) var errorMessage: String?
     private(set) var isSending = false
+    /// An address handed in from outside (`oscar://add-server`): the login view puts it into
+    /// the address field and checks it, then clears this.
+    var requestedServer: String?
     /// The demo login of the account being renewed, looked up by `begin(reauth:)` (a new
     /// server's comes with `pendingServer`). Never persisted.
     private(set) var reauthDemo: DemoInfo?
@@ -37,9 +50,16 @@ final class LoginFlow {
     private let accountStore: AccountStore
     private let registry: ClientRegistry
 
-    init(accountStore: AccountStore, registry: ClientRegistry) {
+    private let resolve: @Sendable (String) async throws -> ResolvedServer
+
+    init(
+        accountStore: AccountStore,
+        registry: ClientRegistry,
+        resolve: @escaping @Sendable (String) async throws -> ResolvedServer = { try await ServerResolver.resolve($0) }
+    ) {
         self.accountStore = accountStore
         self.registry = registry
+        self.resolve = resolve
     }
 
     var isReauth: Bool {
@@ -62,6 +82,7 @@ final class LoginFlow {
 
     /// Back to the server step. The account being renewed, if any, is forgotten here.
     func reset() {
+        requestedServer = nil
         pendingServer = nil
         awaitingCodeFor = nil
         loginClient = nil
@@ -77,20 +98,20 @@ final class LoginFlow {
         errorMessage = message
     }
 
-    /// Step one: normalise the URL and ask the server who it is.
+    /// Step one: find the API behind the address (`ServerResolver`) and ask it who it is.
     func checkServer(_ raw: String) async {
         errorMessage = nil
-        guard let url = ServerURL.normalize(raw) else {
-            errorMessage = Self.invalidServerURLMessage
-            return
-        }
         isSending = true
         defer { isSending = false }
         do {
-            let info = try await APIClient.instanceInfo(at: url)
+            let server = try await resolve(raw)
             awaitingCodeFor = nil
-            pendingServer = PendingServer(url: url, info: info)
-            loginClient = registry.makeClient(accountId: UUID(), baseURL: url)
+            pendingServer = PendingServer(url: server.apiURL, webURL: server.webURL, info: server.info)
+            loginClient = registry.makeClient(accountId: UUID(), baseURL: server.apiURL)
+        } catch ServerResolver.Failure.invalidAddress {
+            errorMessage = Self.invalidServerURLMessage
+        } catch ServerResolver.Failure.notConfirmed {
+            errorMessage = Self.notConfirmedMessage
         } catch APIError.http(404, _) {
             errorMessage = Self.notAnOscarServerMessage
         } catch APIError.decoding {
@@ -192,14 +213,17 @@ final class LoginFlow {
 
     private func complete(_ user: User, client: APIClient, email: String) async {
         let url: URL
+        let webURL: URL?
         let instanceId: UUID
         let instanceName: String
         if let pendingServer {
             url = pendingServer.url
+            webURL = pendingServer.webURL
             instanceId = pendingServer.info.id
             instanceName = pendingServer.info.name
         } else if let reauthAccount {
             url = reauthAccount.baseURL
+            webURL = reauthAccount.webURL
             instanceId = reauthAccount.instanceId
             instanceName = reauthAccount.instanceName
         } else {
@@ -228,7 +252,9 @@ final class LoginFlow {
                 userId: user.id,
                 email: user.email ?? email,
                 userName: user.name,
-                needsReauth: false
+                needsReauth: false,
+                // A re-login by API address keeps the web address the entry already had.
+                webURL: webURL ?? existing?.webURL
             )
         )
     }

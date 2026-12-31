@@ -35,11 +35,22 @@ final class ServerURLTests: XCTestCase {
     func testRejectsNonHttpsAndMalformedInput() {
         XCTAssertNil(normalize("http://oscar.example"))
         XCTAssertNil(normalize("ftp://oscar.example"))
-        XCTAssertNil(normalize("oscar.example"))
+        XCTAssertNil(normalize("oscar example"))
         XCTAssertNil(normalize("https://"))
         XCTAssertNil(normalize(""))
         XCTAssertNil(normalize("   "))
         XCTAssertNil(normalize("not a url"))
+    }
+
+    func testAddressWithoutSchemeIsHttps() {
+        XCTAssertEqual(normalize("oscar.example"), "https://oscar.example")
+        XCTAssertEqual(normalize(" Oscar.Example:8443/ "), "https://oscar.example:8443")
+        XCTAssertNil(normalize("oscar.example/login"))
+        XCTAssertNil(normalize("user@oscar.example"))
+        // A loopback host without a scheme is the local backend where cleartext is allowed.
+        XCTAssertEqual(normalize("127.0.0.1:8080", loopback: true), "http://127.0.0.1:8080")
+        XCTAssertEqual(normalize("localhost:5173", loopback: true), "http://localhost:5173")
+        XCTAssertEqual(normalize("localhost:5173"), "https://localhost:5173")
     }
 
     func testCleartextOnlyToLoopbackAndOnlyWhenAllowed() {
@@ -64,6 +75,10 @@ final class ServerURLTests: XCTestCase {
             XCTAssertNil(ServerURL.normalize("http://127.0.0.1:8080"))
             XCTAssertFalse(ServerURL.allowsCleartextLoopback)
         #endif
-        XCTAssertNotNil(ServerURL.normalize(AppConfig.defaultServerURL.absoluteString))
+        #if DEBUG
+            XCTAssertNotNil(ServerURL.normalize(AppConfig.defaultServerInput))
+        #else
+            XCTAssertTrue(AppConfig.defaultServerInput.isEmpty)
+        #endif
     }
 }

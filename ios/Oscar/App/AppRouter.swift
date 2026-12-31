@@ -39,7 +39,8 @@ final class AppRouter {
     /// 6-digit code instead. Always returns nil; the type stays for existing callers.
     func handle(url: URL) -> String? {
         switch DeepLink.parse(url) {
-        case .verify:
+        case .verify, .addServer:
+            // `addServer` is the session's (`SessionModel.addServer(fromLink:)`), not a screen.
             return nil
         case let .destination(destination):
             navigate(to: destination)

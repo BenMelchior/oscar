@@ -9,7 +9,9 @@ import java.net.URISyntaxException
  * https only (debug builds also allow http to the loopback aliases), scheme + host + port and
  * nothing else — no path, query, fragment, credentials or trailing slash. The host is lowercased
  * and a default port dropped, so one server has exactly one spelling and `AccountStore` can key
- * accounts by it.
+ * accounts by it. An address typed without a scheme (`oscar.example.org`) is read as https — or
+ * as http where cleartext to that loopback host is allowed, so `10.0.2.2:8080` reaches a local
+ * backend in a debug build.
  */
 object ServerUrl {
     private val cleartextHosts = setOf("localhost", "127.0.0.1", "10.0.2.2")
@@ -20,16 +22,17 @@ object ServerUrl {
         allowCleartextLoopback: Boolean = BuildConfig.DEBUG,
     ): String? {
         val text = raw.trim()
-        if (text.isEmpty()) return null
+        if (text.isEmpty() || text.any { it.isWhitespace() }) return null
+        val hasScheme = text.contains("://")
         val uri =
             try {
-                URI(text)
+                URI(if (hasScheme) text else "https://$text")
             } catch (e: URISyntaxException) {
                 return null
             }
-        val scheme = uri.scheme?.lowercase() ?: return null
         val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
         val cleartextAllowed = allowCleartextLoopback && host in cleartextHosts
+        val scheme = if (!hasScheme && cleartextAllowed) "http" else uri.scheme?.lowercase() ?: return null
         if (scheme != "https" && !(scheme == "http" && cleartextAllowed)) return null
         if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
         if (uri.rawPath.isNotEmpty() && uri.rawPath != "/") return null

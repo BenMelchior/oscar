@@ -34,6 +34,8 @@ final class SessionModel {
     /// `ServerAccount`, so nothing demo-related (the published code included) is persisted and
     /// a server that leaves demo mode stops showing it on the next launch.
     private(set) var activeDemo: DemoInfo?
+    /// The add-server login shown on top of the signed-in app (`addServer(fromLink:)`).
+    var addServerPresented = false
 
     let accountStore: AccountStore
     let registry: ClientRegistry
@@ -47,13 +49,22 @@ final class SessionModel {
     private var restoreTask: Task<Void, Never>?
     /// Bumped by every activation, switch and removal so a superseded `me()` is dropped.
     private var activation = 0
+    private let relocator: APIRelocator
 
     init(accountStore: AccountStore = AccountStore.onDevice(), registry: ClientRegistry = ClientRegistry()) {
         self.accountStore = accountStore
         self.registry = registry
         pushRegistrar = PushRegistrar(accountStore: accountStore, registry: registry)
         login = LoginFlow(accountStore: accountStore, registry: registry)
+        let relocator = APIRelocator(accountStore: accountStore, registry: registry, pushRegistrar: pushRegistrar)
+        self.relocator = relocator
         registry.onForcedSignOut = { [weak self] id in self?.handleForcedSignOut(accountId: id) }
+        registry.onUnreachable = { id in relocator.serverUnreachable(accountId: id) }
+        // The account on screen moved to another API address: load it again from there.
+        relocator.onMoved = { [weak self] account in
+            guard let self, account.id == accountStore.activeAccountId, !account.needsReauth else { return }
+            await activate(account)
+        }
         pushRegistrar.onAuthFailure = { [weak self] id in self?.handleForcedSignOut(accountId: id) }
         login.onSuccess = { [weak self] user, client, account in
             self?.completeLogin(user, client: client, account: account)
@@ -196,6 +207,7 @@ final class SessionModel {
     }
 
     private func completeLogin(_ user: User, client: APIClient, account: ServerAccount) {
+        addServerPresented = false
         let stored = accountStore.upsert(account)
         accountStore.setActive(id: stored.id)
         registry.adopt(client)
@@ -296,7 +308,9 @@ final class SessionModel {
     }
 
     /// Public and unauthenticated; a failure (offline, old backend) just means no demo UI.
-    /// Only trusted when the server still is the account's instance.
+    /// Only trusted when the server still is the account's instance. An account stored
+    /// without a web address (added by an older version, or by API address) gets the one the
+    /// server reports.
     private func lookUpDemo(for account: ServerAccount) {
         let current = activation
         let client = registry.client(for: account)
@@ -308,6 +322,9 @@ final class SessionModel {
                   current == self.activation
             else { return }
             self.activeDemo = info.demo
+            if account.webURL == nil, let web = info.webUrl.flatMap({ ServerURL.normalize($0) }) {
+                self.accountStore.setWebURL(web, id: account.id)
+            }
         }
     }
 

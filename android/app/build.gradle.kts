@@ -34,14 +34,6 @@ fun signingValue(
 
 val uploadStoreFile = signingValue("storeFile", "OSCAR_UPLOAD_STORE_FILE")
 
-// Server prefilled in the login of release builds. The app talks to several servers, so this is
-// only a convenience: set `oscar.apiBaseUrl` in ~/.gradle/gradle.properties (or pass
-// -Poscar.apiBaseUrl=...) or the OSCAR_API_BASE_URL env var to your own backend.
-val releaseApiBaseUrl: String =
-    (findProperty("oscar.apiBaseUrl") as String?)
-        ?: System.getenv("OSCAR_API_BASE_URL")
-        ?: "https://api.oscar.example.com"
-
 android {
     namespace = "lu.osc.oscar"
     compileSdk = 36
@@ -74,14 +66,15 @@ android {
 
     buildTypes {
         debug {
-            // Local backend in dev, production otherwise (same split as ios/AppConfig.swift).
+            // What the login's address field starts with: the local backend in a debug build,
+            // nothing in a release build (same split as ios/AppConfig.swift).
             // 10.0.2.2 is the emulator's alias for the host's loopback.
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
         }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
+            buildConfigField("String", "API_BASE_URL", "\"\"")
             if (uploadStoreFile != null) signingConfig = signingConfigs.getByName("upload")
         }
     }

@@ -99,6 +99,11 @@ class MainActivity : ComponentActivity() {
                 // Magic links are not accepted through the custom scheme: any app can fire one,
                 // and it would sign the user into someone else's account. Use the 6-digit code.
                 intent.data = null
+            } else if (data.host == "add-server") {
+                // The QR code in the web app: fills in and checks the login's address field.
+                // The user still signs in with email and code.
+                data.getQueryParameter("url")?.takeIf { it.isNotBlank() }?.let(sessionViewModel::addServerFromLink)
+                intent.data = null
             } else if (data.host == "alarm-response") {
                 // Handled like the `AlarmResponse` push below: the detail under the overlay. A
                 // cold start before the session is restored is covered by the sign-in refresh.

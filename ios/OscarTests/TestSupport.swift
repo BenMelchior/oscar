@@ -18,7 +18,8 @@ enum TestSupport {
         userId: String = "u1",
         email: String = "a@example.org",
         userName: String = "Anna",
-        needsReauth: Bool = false
+        needsReauth: Bool = false,
+        webURL: String? = nil
     ) -> ServerAccount {
         ServerAccount(
             id: id,
@@ -28,7 +29,8 @@ enum TestSupport {
             userId: userId,
             email: email,
             userName: userName,
-            needsReauth: needsReauth
+            needsReauth: needsReauth,
+            webURL: webURL.map(url)
         )
     }
 

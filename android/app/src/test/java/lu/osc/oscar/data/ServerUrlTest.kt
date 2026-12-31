@@ -48,10 +48,23 @@ class ServerUrlTest {
     }
 
     @Test
-    fun `other schemes, missing scheme and garbage are rejected`() {
+    fun `an address without a scheme is https`() {
+        assertEquals("https://oscar.example.com", release("oscar.example.com"))
+        assertEquals("https://oscar.example.com:8443", release(" Oscar.Example.com:8443/ "))
+        assertNull(release("oscar.example.com/login"))
+        assertNull(release("user@oscar.example.com"))
+        // A loopback host without a scheme is the local backend where cleartext is allowed.
+        assertEquals("http://10.0.2.2:8080", debug("10.0.2.2:8080"))
+        assertEquals("http://localhost:5173", debug("localhost:5173"))
+        assertEquals("https://localhost:5173", release("localhost:5173"))
+        assertEquals("https://oscar.example.com", debug("oscar.example.com"))
+    }
+
+    @Test
+    fun `other schemes and garbage are rejected`() {
         assertNull(release(""))
         assertNull(release("   "))
-        assertNull(release("oscar.example.com"))
+        assertNull(release("oscar example.com"))
         assertNull(release("ftp://oscar.example.com"))
         assertNull(release("oscar://verify?token=x"))
         assertNull(release("https://"))

@@ -26,6 +26,9 @@ actor APIClient {
     /// Told, with the account id, when a refresh fails while a session existed —
     /// `SessionModel` marks the account as needing a new login.
     private var forcedSignOutHandler: (@Sendable (UUID) -> Void)?
+    /// Told, with the account id, when a request did not reach the server at all (no route,
+    /// no such host, TLS). `SessionModel` then asks the web app whether the API moved.
+    private var unreachableHandler: (@Sendable (UUID) -> Void)?
 
     /// `accessToken` seeds the session of a client that takes over a login just completed, so
     /// its first request needs no refresh round trip.
@@ -34,13 +37,15 @@ actor APIClient {
         baseURL: URL,
         session: URLSession = APIClient.noCacheSession,
         accessToken: String? = nil,
-        forcedSignOutHandler: (@Sendable (UUID) -> Void)? = nil
+        forcedSignOutHandler: (@Sendable (UUID) -> Void)? = nil,
+        unreachableHandler: (@Sendable (UUID) -> Void)? = nil
     ) {
         self.accountId = accountId
         self.baseURL = baseURL
         self.session = session
         self.accessToken = accessToken
         self.forcedSignOutHandler = forcedSignOutHandler
+        self.unreachableHandler = unreachableHandler
         tokens = TokenStore(account: accountId.uuidString)
     }
 
@@ -236,6 +241,9 @@ actor APIClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
+            if !APIError.isCancellation(error) {
+                unreachableHandler?(accountId)
+            }
             throw APIError.transport(underlying: error)
         }
 

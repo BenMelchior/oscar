@@ -27,7 +27,11 @@ struct OscarApp: App {
                 .task { await session.restore() }
                 .onOpenURL { url in
                     // Screen links navigate; a magic link in the URL is ignored (see AppRouter).
-                    _ = router.handle(url: url)
+                    if case let .addServer(address) = DeepLink.parse(url) {
+                        Task { await session.addServer(fromLink: address) }
+                    } else {
+                        _ = router.handle(url: url)
+                    }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     // Guards on the session itself, so a cold start without a user is a no-op.
@@ -43,6 +47,18 @@ struct RootView: View {
     @Environment(SessionModel.self) private var session
 
     var body: some View {
+        @Bindable var session = session
+        content
+            // "Add this instance" from a link while signed in: the same sheet as the "+" of
+            // the account list, with the address already filled in.
+            .sheet(
+                isPresented: $session.addServerPresented,
+                onDismiss: { session.cancelLogin() },
+                content: { LoginSheet() }
+            )
+    }
+
+    @ViewBuilder private var content: some View {
         switch session.state {
         case .loading:
             SplashView()

@@ -132,4 +132,45 @@ class AccountStoreTest {
         prefs.edit().putString(AccountStore.KEY_ACCOUNTS, "not json").apply()
         assertEquals(AccountsState(), AccountStore { prefs }.state.value)
     }
+
+    @Test
+    fun `an entry stored without a web address still loads and takes one later`() {
+        prefs
+            .edit()
+            .putString(
+                AccountStore.KEY_ACCOUNTS,
+                """[{"id":"a","baseUrl":"https://api.a.example","instanceId":"i","instanceName":"Oscar",""" +
+                    """"email":"a@example.org","userName":"Anna"}]""",
+            ).apply()
+        val loaded = AccountStore { prefs }
+        assertNull(loaded.byId("a")?.webUrl)
+        assertEquals("api.a.example", loaded.byId("a")?.host)
+
+        loaded.setWebUrl("a", "https://a.example")
+        val reloaded = AccountStore { prefs }.byId("a")
+        assertEquals("https://a.example", reloaded?.webUrl)
+        assertEquals("a.example", reloaded?.host)
+    }
+
+    @Test
+    fun `an account is found by its web or its API address`() {
+        val a = store.upsert(account("a", "https://api.a.example").copy(webUrl = "https://a.example"))
+        assertEquals(a, store.byAddress("https://a.example"))
+        assertEquals(a, store.byAddress("https://api.a.example"))
+        assertNull(store.byAddress("https://b.example"))
+    }
+
+    @Test
+    fun `moving the API keeps the entry and refuses an occupied address`() {
+        store.upsert(account("a", "https://api.a.example").copy(webUrl = "https://a.example"))
+        store.upsert(account("b", "https://api.b.example"))
+
+        assertTrue(store.setBaseUrl("a", "https://api2.a.example"))
+        assertEquals("https://api2.a.example", store.byId("a")?.baseUrl)
+        assertEquals("https://a.example", store.byId("a")?.webUrl)
+
+        assertFalse(store.setBaseUrl("a", "https://api.b.example"))
+        assertFalse(store.setBaseUrl("missing", "https://api.c.example"))
+        assertEquals("https://api2.a.example", store.byId("a")?.baseUrl)
+    }
 }

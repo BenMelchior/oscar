@@ -21,7 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +70,8 @@ private fun stepOf(state: SessionUiState): LoginStep =
     }
 
 /**
- * Passwordless login in three steps: the server (`/api/public/instance` says who it is), the
+ * Passwordless login in three steps: the instance (its web address, which `ServerResolver`
+ * turns into the API; `/api/public/instance` says who it is), the
  * email, then the 6-digit code (the mail's link opens the web app; the app ignores it).
  * Both are minted together and consuming one invalidates the other. In reauth mode the server
  * step is skipped; shown on top of a session (add / re-login) it can be cancelled.
@@ -87,6 +88,13 @@ fun LoginScreen(
     val reauth = state.reauthAccount
     val awaitingCodeFor = state.awaitingCodeFor
 
+    // `oscar://add-server`: the address arrives filled in; the ViewModel is already checking it.
+    LaunchedEffect(state.requestedServer) {
+        state.requestedServer?.let {
+            server = it
+            viewModel.consumeRequestedServer()
+        }
+    }
     // A new code request starts with an empty code field.
     LaunchedEffect(awaitingCodeFor) { code = "" }
     // Re-login: the entry's email is the likely one.
@@ -161,7 +169,7 @@ fun LoginScreen(
                 BrandButton(
                     label =
                         when (step) {
-                            LoginStep.SERVER -> "Server prüfen"
+                            LoginStep.SERVER -> "Adresse prüfen"
                             LoginStep.EMAIL -> "Mit E-Mail fortfahren"
                             LoginStep.CODE -> "Anmelden"
                         },
@@ -247,18 +255,18 @@ private fun ServerStep(
     enabled: Boolean,
     onSubmit: () -> Unit,
 ) {
-    Text("Server auswählen", style = MaterialTheme.typography.titleLarge)
+    Text("Instanz auswählen", style = MaterialTheme.typography.titleLarge)
     Text(
-        "Gib die Adresse deines Oscar-Servers ein. Du kannst später weitere Server hinzufügen.",
+        "Gib die Adresse ein, unter der du Oscar im Browser öffnest. Du kannst später weitere Instanzen hinzufügen.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     OutlinedTextField(
         value = server,
         onValueChange = onServerChange,
-        label = { Text("Server-Adresse") },
-        placeholder = { Text("https://oscar.feuerwehr.example") },
-        leadingIcon = { Icon(Icons.Outlined.Dns, contentDescription = null) },
+        label = { Text("Adresse") },
+        placeholder = { Text("oscar.feuerwehr.example") },
+        leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
         singleLine = true,
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
