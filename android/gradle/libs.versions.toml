@@ -4,21 +4,21 @@
 # Compose BOM 2026.x) need compileSdk 37 — bump together when the SDK is updated.
 [versions]
 agp = "8.13.2"
-kotlin = "2.2.21"
-coreKtx = "1.17.0"
-coreSplashscreen = "1.0.1"
+kotlin = "2.5.0"
+coreKtx = "1.20.0"
+coreSplashscreen = "1.2.0"
 lifecycle = "2.9.4"
 activityCompose = "1.11.0"
 composeBom = "2025.12.01"
 # material-icons-extended left the Compose BOM after 1.7.8; pinned on its own.
 materialIcons = "1.7.8"
-navigation = "2.9.8"
+navigation = "2.10.2"
 okhttp = "4.12.0"
-serialization = "1.9.0"
-coroutines = "1.10.2"
+serialization = "1.13.0"
+coroutines = "1.11.0"
 osmdroid = "6.1.20"
 firebaseBom = "34.19.0"
-googleServices = "4.4.4"
+googleServices = "4.6.0"
 junit = "4.13.2"
 
 [libraries]
