@@ -3,12 +3,13 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { login, setPendingVerifyEmail } from "@/lib/auth";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { MobileAppLink } from "@/components/MobileAppLink";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useInstance, type DemoInfo } from "@/lib/instance";
-import { ArrowRight, FlaskConical, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, FlaskConical, Loader2, Mail, ShieldCheck, Smartphone } from "lucide-react";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -133,6 +134,16 @@ export function LoginPage() {
           </Button>
         </div>
       )}
+
+      <details className="mt-8 rounded-2xl border border-border/70 p-4 text-sm">
+        <summary className="flex cursor-pointer items-center gap-2 font-medium text-foreground">
+          <Smartphone className="h-4 w-4 text-primary" />
+          Mobile App einrichten
+        </summary>
+        <div className="mt-4">
+          <MobileAppLink />
+        </div>
+      </details>
 
       <p className="mt-8 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />

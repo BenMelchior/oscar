@@ -49,6 +49,9 @@ class AccountStore internal constructor(
 
     fun byUrl(baseUrl: String): ServerAccount? = accounts.firstOrNull { it.baseUrl == baseUrl }
 
+    /** The account of the server behind [url], whether that is its web or its API address. */
+    fun byAddress(url: String): ServerAccount? = accounts.firstOrNull { it.webUrl == url || it.baseUrl == url }
+
     /**
      * Adds the account or, when its `baseUrl` is already listed, replaces that entry while
      * keeping the existing id (the token store and push registry are keyed by it). Returns the
@@ -97,6 +100,38 @@ class AccountStore internal constructor(
     fun markNeedsReauth(id: String) = setReauth(id, true)
 
     fun clearReauth(id: String) = setReauth(id, false)
+
+    /** The web address a server reported for an account stored without one. */
+    fun setWebUrl(
+        id: String,
+        webUrl: String,
+    ) {
+        synchronized(lock) {
+            val current = _state.value
+            val account = current.byId(id) ?: return
+            if (account.webUrl == webUrl) return
+            persist(current.copy(accounts = current.accounts.map { if (it.id == id) it.copy(webUrl = webUrl) else it }))
+        }
+    }
+
+    /**
+     * The API moved (`ServerResolver.relocatedApi`). Refused (false) when the account is gone or
+     * another one already lives at [baseUrl]: there is one account per API URL.
+     */
+    fun setBaseUrl(
+        id: String,
+        baseUrl: String,
+    ): Boolean =
+        synchronized(lock) {
+            val current = _state.value
+            if (current.byId(id) == null || current.accounts.any { it.baseUrl == baseUrl && it.id != id }) {
+                return@synchronized false
+            }
+            persist(
+                current.copy(accounts = current.accounts.map { if (it.id == id) it.copy(baseUrl = baseUrl) else it }),
+            )
+            true
+        }
 
     private fun setReauth(
         id: String,

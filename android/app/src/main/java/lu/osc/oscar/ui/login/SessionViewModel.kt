@@ -18,6 +18,7 @@ import lu.osc.oscar.data.AccountStore
 import lu.osc.oscar.data.AlarmResponseRoundsStore
 import lu.osc.oscar.data.ApiClient
 import lu.osc.oscar.data.ClientRegistry
+import lu.osc.oscar.data.ServerResolver
 import lu.osc.oscar.data.ServerUrl
 import lu.osc.oscar.data.model.DemoInfo
 import lu.osc.oscar.data.model.InstanceInfo
@@ -50,6 +51,11 @@ data class SessionUiState(
     val reauthAccount: ServerAccount? = null,
     /** "Server hinzufügen" while signed in: the login shows on top of the session. */
     val isAddingAccount: Boolean = false,
+    /**
+     * An address handed in from outside (`oscar://add-server`), already being checked: the login
+     * screen puts it into its address field and calls `consumeRequestedServer`.
+     */
+    val requestedServer: String? = null,
     val isSending: Boolean = false,
     val errorMessage: String? = null,
     /** Raw avatar bytes, reloaded when `hasAvatar` flips or [avatarVersion] changes. */
@@ -120,6 +126,14 @@ class SessionViewModel(
     /** A push tap waiting for its account's login; see [handlePush]. */
     private var deferredPush: Pair<String, PushTarget>? = null
 
+    private val resolver = ServerResolver(registry)
+
+    /** The API address the last server step resolved, with the web address it came from. */
+    private var resolvedWebUrl: Pair<String, String?>? = null
+
+    /** When each account's web app was last asked where its API lives; see [onUnreachable]. */
+    private val relocationChecks = mutableMapOf<String, Long>()
+
     private val activeId: String? get() = accountStore.state.value.activeId
 
     init {
@@ -128,6 +142,9 @@ class SessionViewModel(
         }
         viewModelScope.launch {
             registry.forcedSignOut.collect { accountId -> onForcedSignOut(accountId) }
+        }
+        viewModelScope.launch {
+            registry.unreachable.collect { accountId -> onUnreachable(accountId) }
         }
         restoreActive()
     }
@@ -363,11 +380,37 @@ class SessionViewModel(
         }
     }
 
-    /** Server step: normalise the input and ask `/api/public/instance` who the server is. */
+    /**
+     * `oscar://add-server?url=…` (the QR code in the web app). An instance that already has an
+     * account here goes on screen; any other opens the login with the address filled in and
+     * checked. Nothing is signed in without the user's email and code.
+     */
+    fun addServerFromLink(address: String) {
+        val url = ServerUrl.normalize(address) ?: return
+        viewModelScope.launch {
+            // A cold-start link must not race the stored-session restore.
+            sessionJob?.join()
+            val known = accountStore.byAddress(url)
+            if (known != null) {
+                switchTo(known.id)
+                return@launch
+            }
+            if (_state.value.isSignedIn) addAccount() else leaveReauth()
+            _state.update { it.copy(requestedServer = address) }
+            checkServer(address)
+        }
+    }
+
+    /** The login screen took [SessionUiState.requestedServer] into its address field. */
+    fun consumeRequestedServer() {
+        _state.update { it.copy(requestedServer = null) }
+    }
+
+    /** Server step: find the API behind the address (`ServerResolver`) and ask it who it is. */
     fun checkServer(raw: String) {
-        val baseUrl = ServerUrl.normalize(raw)
-        if (baseUrl == null) {
-            _state.update { it.copy(errorMessage = "Ungültige Server-Adresse. Erlaubt ist https://host[:port].") }
+        val address = ServerUrl.normalize(raw)
+        if (address == null) {
+            _state.update { it.copy(errorMessage = "Ungültige Adresse. Erwartet wird z. B. oscar.feuerwehr.example") }
             return
         }
         loginJob?.cancel()
@@ -375,12 +418,13 @@ class SessionViewModel(
             viewModelScope.launch {
                 _state.update { it.copy(isSending = true, errorMessage = null) }
                 try {
-                    val info = registry.instanceInfo(baseUrl)
+                    val server = resolver.resolve(address)
+                    resolvedWebUrl = server.apiUrl to server.webUrl
                     _state.update {
                         it.copy(
                             isSending = false,
-                            pendingBaseUrl = baseUrl,
-                            pendingServer = info,
+                            pendingBaseUrl = server.apiUrl,
+                            pendingServer = server.info,
                             awaitingCodeFor = null,
                         )
                     }
@@ -491,6 +535,12 @@ class SessionViewModel(
                         }
                     }
                     val id = existing?.id ?: UUID.randomUUID().toString()
+                    // A reauth login skipped the server step; a re-login by API address keeps
+                    // the web address the entry already had.
+                    val webUrl =
+                        current.reauthAccount?.webUrl
+                            ?: resolvedWebUrl?.takeIf { it.first == baseUrl }?.second
+                            ?: existing?.webUrl
                     registry.adoptSession(from = client.accountId, to = id)
                     val account =
                         accountStore.upsert(
@@ -503,6 +553,7 @@ class SessionViewModel(
                                 email = user.email ?: email,
                                 userName = user.name,
                                 needsReauth = false,
+                                webUrl = webUrl,
                             ),
                         )
                     // The cached client (if any) holds the previous session's access token.
@@ -611,7 +662,37 @@ class SessionViewModel(
                 // A stored URL that now reaches a different backend is not this account's server.
                 if (info.id != account.instanceId) return@launch
                 _state.update { if (it.account?.id == account.id) it.copy(activeDemo = info.demo) else it }
+                // An account stored without a web address (by an older version, or added by API
+                // address) gets the one the server reports.
+                if (account.webUrl == null) {
+                    info.webUrl?.let { ServerUrl.normalize(it) }?.let { accountStore.setWebUrl(account.id, it) }
+                }
             }
+    }
+
+    /**
+     * A request of [accountId] did not reach its server. When the account knows its web address,
+     * the web app is asked (at most every ten minutes per account) where the API lives now, and
+     * it is followed there only when it is the same instance (`ServerResolver.relocatedApi`).
+     * The refresh token stays under the account id; the client and the push registration are
+     * redone against the new address.
+     */
+    private suspend fun onUnreachable(accountId: String) {
+        val account = accountStore.byId(accountId)?.takeIf { it.webUrl != null } ?: return
+        val now = System.currentTimeMillis()
+        val last = relocationChecks[accountId]
+        if (last != null && now - last < RELOCATION_CHECK_INTERVAL_MS) return
+        relocationChecks[accountId] = now
+        val api = resolver.relocatedApi(account) ?: return
+        // Still the same entry, still at the address that failed.
+        if (accountStore.byId(accountId)?.baseUrl != account.baseUrl) return
+        if (!accountStore.setBaseUrl(accountId, api)) return
+        registry.drop(accountId)
+        pushRegistrar.forget(accountId)
+        if (accountId == activeId && accountStore.byId(accountId)?.needsReauth == false) {
+            restoreActive()
+        }
+        pushRegistrar.registerEverywhere()
     }
 
     private fun activeClient(): ApiClient? = _state.value.account?.let(registry::client)
@@ -719,5 +800,6 @@ class SessionViewModel(
     private companion object {
         const val PUSH_REGISTRATION_DELAY_MS = 1_500L
         const val REMOVE_TIMEOUT_MS = 5_000L
+        const val RELOCATION_CHECK_INTERVAL_MS = 600_000L
     }
 }

@@ -7,6 +7,8 @@ import Foundation
 final class ClientRegistry {
     /// Set by `SessionModel`; called on the main actor.
     var onForcedSignOut: (@MainActor (UUID) -> Void)?
+    /// Set by `SessionModel`; called on the main actor when a client could not reach its server.
+    var onUnreachable: (@MainActor (UUID) -> Void)?
 
     private var clients: [UUID: APIClient] = [:]
 
@@ -26,9 +28,17 @@ final class ClientRegistry {
     /// A client for a login in progress — not cached until `adopt` once the login succeeded,
     /// so a failed or abandoned login leaves the account's current client alone.
     func makeClient(accountId: UUID, baseURL: URL, accessToken: String? = nil) -> APIClient {
-        APIClient(accountId: accountId, baseURL: baseURL, accessToken: accessToken) { [weak self] id in
-            Task { @MainActor in self?.onForcedSignOut?(id) }
-        }
+        APIClient(
+            accountId: accountId,
+            baseURL: baseURL,
+            accessToken: accessToken,
+            forcedSignOutHandler: { [weak self] id in
+                Task { @MainActor in self?.onForcedSignOut?(id) }
+            },
+            unreachableHandler: { [weak self] id in
+                Task { @MainActor in self?.onUnreachable?(id) }
+            }
+        )
     }
 
     /// Replaces whatever was cached for the client's account (a re-login of an existing URL).

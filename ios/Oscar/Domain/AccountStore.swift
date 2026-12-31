@@ -108,7 +108,8 @@ final class AccountStore {
                     userId: account.userId,
                     email: account.email,
                     userName: account.userName,
-                    needsReauth: account.needsReauth
+                    needsReauth: account.needsReauth,
+                    webURL: account.webURL
                 )
             }
             accounts[index] = replacement
@@ -149,6 +150,25 @@ final class AccountStore {
     /// After an email change on the server, so the next login is prefilled with the new one.
     func setEmail(_ email: String, id: UUID) {
         update(id: id) { $0.email = email }
+    }
+
+    /// The web address a server reported for an account stored without one.
+    func setWebURL(_ url: URL, id: UUID) {
+        update(id: id) { $0.webURL = url }
+    }
+
+    /// The API moved (`ServerResolver.relocatedAPI`). Refused when another account already
+    /// lives at `url`: there is one account per API URL.
+    @discardableResult
+    func setBaseURL(_ url: URL, id: UUID) -> Bool {
+        guard !accounts.contains(where: { $0.baseURL == url && $0.id != id }) else { return false }
+        update(id: id) { $0.baseURL = url }
+        return true
+    }
+
+    /// The account of the server behind `url`, whether that is its web or its API address.
+    func account(forAddress url: URL) -> ServerAccount? {
+        accounts.first { $0.webURL == url || $0.baseURL == url }
     }
 
     private func update(id: UUID, _ change: (inout ServerAccount) -> Void) {

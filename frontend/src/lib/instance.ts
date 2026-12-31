@@ -13,6 +13,8 @@ export interface DemoInfo {
 /** `GET /api/public/instance` (backend `handlers/instance.rs`). */
 export interface InstanceInfo {
   id: string;
+  /** Origin of this web app as the backend knows it (`FRONTEND_URL`); absent on older backends. */
+  webUrl?: string;
   name: string;
   privacyUrl: string;
   imprintUrl: string;

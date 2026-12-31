@@ -25,7 +25,7 @@ class ClientRegistry(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** Forwards every client's forced sign-out; lives as long as the registry (the process). */
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-) {
+) : ServerNetwork {
     private val clients = mutableMapOf<String, ApiClient>()
     private val forwarders = mutableMapOf<String, Job>()
 
@@ -34,11 +34,20 @@ class ClientRegistry(
     /** The account id whose session is gone for good (refresh refused or revoked). */
     val forcedSignOut: SharedFlow<String> = _forcedSignOut.asSharedFlow()
 
+    private val _unreachable = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** The account id whose server a request could not reach; see [ApiClient.unreachable]. */
+    val unreachable: SharedFlow<String> = _unreachable.asSharedFlow()
+
     @Synchronized
     fun client(account: ServerAccount): ApiClient =
         clients.getOrPut(account.id) {
             newClient(account.id, account.baseUrl).also { client ->
-                forwarders[account.id] = scope.launch { client.forcedSignOut.collect { _forcedSignOut.emit(it) } }
+                forwarders[account.id] =
+                    scope.launch {
+                        launch { client.forcedSignOut.collect { _forcedSignOut.emit(it) } }
+                        launch { client.unreachable.collect { _unreachable.emit(it) } }
+                    }
             }
         }
 
@@ -67,5 +76,7 @@ class ClientRegistry(
     }
 
     /** The server step: identity of the server at [baseUrl], no account involved. */
-    suspend fun instanceInfo(baseUrl: String): InstanceInfo = ApiClient.instanceInfo(baseUrl, http, io)
+    override suspend fun instanceInfo(baseUrl: String): InstanceInfo = ApiClient.instanceInfo(baseUrl, http, io)
+
+    override suspend fun discovery(webUrl: String): ServerDiscovery = ApiClient.discovery(webUrl, http, io)
 }

@@ -104,7 +104,7 @@ private struct AccountRow: View {
 }
 
 /// The login as a sheet while another account is signed in: adding a server or renewing one.
-private struct LoginSheet: View {
+struct LoginSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

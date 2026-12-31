@@ -56,10 +56,17 @@ push's account (buffered until the session is restored).
 ## Several servers
 
 A phone can be signed in to several Oscar backends at once (one account per server URL, each
-with its own login). The login starts with a server step — prefilled with `API_BASE_URL`, i.e.
-`http://10.0.2.2:8080` in debug and the `oscar.apiBaseUrl` Gradle property (default `https://api.oscar.example.com`) in release — and "Server
-prüfen" calls `GET /api/public/instance`, which every server must expose (older backends answer
-404 and are refused as "Kein Oscar-Server (oder zu alt)"). Further servers are added under
+with its own login). The login starts with the address of the instance as people know it from
+the browser (`oscar.example.org`; `https://` is added when missing) — empty in a release build,
+`http://10.0.2.2:8080` (`API_BASE_URL`) in debug. "Adresse prüfen" runs `ServerResolver`: the
+web app's `/.well-known/oscar.json` names the API, and the API's `GET /api/public/instance`
+(`webUrl` = `FRONTEND_URL`) has to name that web address back, or the login refuses. An address
+without that file is taken as the API itself (local development, older instances; backends
+without the endpoint answer 404 and are refused as "Kein Oscar-Server (oder zu alt)"). The web
+app's QR code / link `oscar://add-server?url=<web address>` opens the login with the address
+filled in and checked. An account keeps both addresses: when a request does not reach the API,
+the web app is asked again (at most every ten minutes) and the account follows to the new API
+only if it is the same instance. Further servers are added under
 Profil → Konten → "Server hinzufügen" while the current session stays signed in; the avatar
 menu and the Konten page switch between them. `ServerUrl.normalize` accepts https origins only
 (debug: also http to `localhost`, `127.0.0.1`, `10.0.2.2`, which the debug
@@ -101,7 +108,7 @@ the backend (`AlarmDetail` or `GET /api/alarms/{id}/location`); the app never ge
 
 The debug build points at `http://10.0.2.2:8080`, the emulator's alias for the host's loopback,
 so a local backend (`docker compose up -d`, `cargo run` in `backend/`) is reachable without
-further setup. Release builds use the `oscar.apiBaseUrl` Gradle property or `OSCAR_API_BASE_URL`, default `https://api.oscar.example.com`.
+further setup. Release builds name no server: the login's address field starts empty.
 
 ```bash
 $ANDROID_HOME/emulator/emulator -avd <name> &
@@ -110,11 +117,12 @@ $ANDROID_HOME/emulator/emulator -avd <name> &
 
 Deep links for testing: `adb shell am start -a android.intent.action.VIEW -d "oscar://interventions/<alarmId>"`
 (also `oscar://rosters/<unitId>`, `oscar://activities/<activityId>`,
-`oscar://alarm-response/<alarmId>` for the Rückmeldung screen, `oscar://verify?token=…`).
+`oscar://alarm-response/<alarmId>` for the Rückmeldung screen, `oscar://verify?token=…`,
+`"oscar://add-server?url=https%3A%2F%2Foscar.example.org"` for the web app's add-server link).
 
 ## Release builds
 
-`./gradlew bundleRelease -PoscarVersionCode=<n> -Poscar.apiBaseUrl=https://<your backend>`
+`./gradlew bundleRelease -PoscarVersionCode=<n>`
 builds `app-release.aab` for Play Console (Testing → Internal testing is the counterpart of
 TestFlight). Play rejects an upload whose `versionCode` is not higher than every earlier one.
 The release build is signed with the Play **upload key** from `keystore.properties` (gitignored,

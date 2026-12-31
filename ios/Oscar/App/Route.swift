@@ -74,10 +74,14 @@ enum Destination: Hashable, Sendable {
     case alarmResponse(alarmId: String)
 }
 
-/// `oscar://` URLs: the magic link plus the two screen links the Expo app registered.
+/// `oscar://` URLs: the magic link, the two screen links the Expo app registered, and the
+/// web app's "add this instance" link.
 enum DeepLink: Equatable, Sendable {
     case verify(token: String)
     case destination(Destination)
+    /// `oscar://add-server?url=<web address>`, from the QR code in the web app. Only fills in
+    /// and checks the login's address field; it never signs anyone in.
+    case addServer(address: String)
 
     static func parse(_ url: URL) -> DeepLink? {
         guard url.scheme == "oscar", let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
@@ -87,6 +91,12 @@ enum DeepLink: Equatable, Sendable {
         // as well as `oscar://verify`, and mails with either form are in circulation.
         if let token = components.queryItems?.first(where: { $0.name == "token" })?.value, !token.isEmpty {
             return .verify(token: token)
+        }
+        if url.host == "add-server" {
+            guard let address = components.queryItems?.first(where: { $0.name == "url" })?.value,
+                  !address.isEmpty
+            else { return nil }
+            return .addServer(address: address)
         }
         let segments = components.path.split(separator: "/").map(String.init)
         return screen(host: url.host ?? "", id: segments.first).map(DeepLink.destination)

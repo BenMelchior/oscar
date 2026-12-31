@@ -252,4 +252,59 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertTrue(store.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
+
+    // MARK: - Web address
+
+    func testAccountStoredWithoutWebAddressStillDecodes() throws {
+        let id = UUID()
+        let json = """
+        [{"id":"\(id.uuidString)","baseURL":"https://api.a.example","instanceId":"\(UUID().uuidString)",
+          "instanceName":"Oscar","userId":"u1","email":"a@example.org","userName":"Anna","needsReauth":false}]
+        """
+        defaults.set(Data(json.utf8), forKey: AccountStore.accountsKey)
+
+        let store = AccountStore(defaults: defaults)
+
+        let account = try XCTUnwrap(store.account(id: id))
+        XCTAssertNil(account.webURL)
+        XCTAssertEqual(account.hostLabel, "api.a.example")
+
+        store.setWebURL(TestSupport.url("https://a.example"), id: id)
+        let reloaded = try XCTUnwrap(AccountStore(defaults: defaults).account(id: id))
+        XCTAssertEqual(reloaded.webURL, TestSupport.url("https://a.example"))
+        XCTAssertEqual(reloaded.hostLabel, "a.example")
+    }
+
+    func testAccountIsFoundByWebOrApiAddress() {
+        let store = AccountStore(defaults: defaults)
+        let account = TestSupport.account("https://api.a.example", webURL: "https://a.example")
+        store.upsert(account)
+
+        XCTAssertEqual(store.account(forAddress: TestSupport.url("https://a.example")), account)
+        XCTAssertEqual(store.account(forAddress: TestSupport.url("https://api.a.example")), account)
+        XCTAssertNil(store.account(forAddress: TestSupport.url("https://b.example")))
+    }
+
+    func testReloginKeepsTheWebAddressItCarries() {
+        let store = AccountStore(defaults: defaults)
+        store.upsert(TestSupport.account("https://api.a.example", webURL: "https://a.example"))
+        let stored = store.upsert(TestSupport.account("https://api.a.example", webURL: "https://a.example"))
+        XCTAssertEqual(stored.webURL, TestSupport.url("https://a.example"))
+        XCTAssertEqual(store.accounts.count, 1)
+    }
+
+    func testMovingTheApiKeepsTheEntryAndRefusesAnOccupiedAddress() {
+        let store = AccountStore(defaults: defaults)
+        let first = TestSupport.account("https://api.a.example", webURL: "https://a.example")
+        let second = TestSupport.account("https://api.b.example")
+        store.upsert(first)
+        store.upsert(second)
+
+        XCTAssertTrue(store.setBaseURL(TestSupport.url("https://api2.a.example"), id: first.id))
+        XCTAssertEqual(store.account(id: first.id)?.baseURL, TestSupport.url("https://api2.a.example"))
+        XCTAssertEqual(store.account(id: first.id)?.webURL, first.webURL)
+
+        XCTAssertFalse(store.setBaseURL(TestSupport.url("https://api.b.example"), id: first.id))
+        XCTAssertEqual(store.account(id: first.id)?.baseURL, TestSupport.url("https://api2.a.example"))
+    }
 }

@@ -66,12 +66,26 @@ development builds) before anything is delivered.
 One phone, several fire departments: the app keeps one signed-in session per Oscar server and
 switches between them in-app.
 
-- **Adding a server** — the login starts with a server step (prefilled with the default URL,
-  `AppConfig.defaultServerURL`; `OSCAR_API_BASE_URL` overrides it). "Server prüfen" fetches
-  `GET /api/public/instance`, which every server must expose: it returns the instance's stable
-  `id` and `name` (`INSTANCE_NAME`). A 404 or a non-JSON answer means "Kein Oscar-Server (oder
+- **Adding a server** — the login starts with the address of the instance as people know it
+  from the browser (`oscar.example.org`; `https://` is added when missing). The field is empty
+  in a release build and holds the local backend in a debug build
+  (`AppConfig.defaultServerInput`; `OSCAR_API_BASE_URL` overrides it). "Adresse prüfen" runs
+  `ServerResolver`: the web app's `/.well-known/oscar.json` names the API, and the API's
+  `GET /api/public/instance` (stable `id`, `name` = `INSTANCE_NAME`, `webUrl` = `FRONTEND_URL`)
+  has to name that web address back, or the login refuses ("Die Instanz bestätigt diese Adresse
+  nicht"). An address without that file is taken as the API itself — local development and
+  older instances. A 404 or a non-JSON answer from the API means "Kein Oscar-Server (oder
   zu alt)" and nothing is stored. Then email → code as before. More servers are added under
   Einstellungen → Konten → "+"; the current session stays signed in until the new login succeeds.
+- **From the web app** — the login page and the user settings of the web app show a QR code and
+  link `oscar://add-server?url=<web address>`. It opens the login with the address filled in
+  and checked (or switches to the account when the instance is already signed in); the user
+  still enters email and code.
+- **A moved API** — an account keeps both addresses. When a request does not reach the API,
+  the web app is asked again (at most every ten minutes) and the account follows to the new
+  API address only if it is the same instance `id` and names the web address back
+  (`APIRelocator`). Accounts stored before this get their web address from the server on the
+  next start.
   Re-adding a URL that is already in the list re-logs that entry (same account id, no duplicate).
 - **URL rule** (`ServerURL.normalize`) — `https` only, origin only (`scheme://host[:port]`,
   lowercased host, no path / query / fragment / credentials / trailing slash). Debug builds also
@@ -117,10 +131,8 @@ Generate the project, then archive the `Oscar` scheme in the Release configurati
 with your team (`DEVELOPMENT_TEAM`, automatic signing) and export it with
 `method: app-store-connect`. Uploading needs an Apple ID signed in under Xcode →
 Settings → Accounts, or an App Store Connect API key (`*.p8` is gitignored; keep
-it outside the repository anyway). Release builds prefill the host from the
-`OSCAR_API_HOST` build setting in `project.yml` (`AppConfig`),
-`api.oscar.example.com` by default; pass `OSCAR_API_HOST=<your host>` to
-`xcodebuild`.
+it outside the repository anyway). A release build names no server: the login's
+address field starts empty.
 
 One-time setup in the Apple Developer account / App Store Connect:
 

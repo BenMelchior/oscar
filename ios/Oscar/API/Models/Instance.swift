@@ -7,13 +7,16 @@ import Foundation
 /// `demo` is present only on a server run as a public demo.
 struct InstanceInfo: Decodable, Sendable, Equatable {
     let id: UUID
+    /// The web app's origin (`FRONTEND_URL`); absent on backends that predate it. Proves that
+    /// an API found through a web address belongs to that address (`ServerResolver`).
+    let webUrl: String?
     let name: String
     let privacyUrl: String
     let imprintUrl: String
     let demo: DemoInfo?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, privacyUrl, imprintUrl, demo
+        case id, webUrl, name, privacyUrl, imprintUrl, demo
     }
 }
 

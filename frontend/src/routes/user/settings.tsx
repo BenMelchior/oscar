@@ -25,10 +25,11 @@ import {
   uploadMyAvatar,
 } from '@/lib/auth';
 import { validateAvatarFile } from '@/lib/avatar-upload';
+import { MobileAppLink } from '@/components/MobileAppLink';
 import { OwnAuditLogCard } from '@/components/OwnAuditLogCard';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/lib/theme';
-import { Download, ImagePlus, Loader2, Mail, Smartphone, Trash2, User } from 'lucide-react';
+import { Download, ImagePlus, Loader2, Mail, QrCode, Smartphone, Trash2, User } from 'lucide-react';
 
 export function UserSettingsPage() {
   const navigate = useNavigate();
@@ -165,6 +166,20 @@ export function UserSettingsPage() {
       </section>
       <section>
         <h2 className="mb-4 text-lg font-semibold tracking-tight">Mobile App</h2>
+        <div className="space-y-6">
+        <Card className="border-border/70 shadow-sm">
+          <CardHeader className="pb-4">
+            <div className="flex items-center gap-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <QrCode className="h-4 w-4" />
+              </div>
+              <CardTitle className="text-base">App einrichten</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <MobileAppLink />
+          </CardContent>
+        </Card>
         <Card className="border-border/70 shadow-sm">
           <CardHeader className="pb-4">
             <div className="flex items-center gap-2">
@@ -210,6 +225,7 @@ export function UserSettingsPage() {
             )}
           </CardContent>
         </Card>
+        </div>
       </section>
       <section>
         <h2 className="mb-4 text-lg font-semibold tracking-tight">Profil</h2>
